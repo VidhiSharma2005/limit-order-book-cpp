@@ -5,25 +5,26 @@
 #include <memory>
 #include <vector>
 
-
-static void BM_AddBuyOrders(benchmark::State& state) {
+static void BM_AddBuyOrders(benchmark::State &state)
+{
     const int orderCount = static_cast<int>(state.range(0));
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
 
         state.ResumeTiming();
 
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int64_t price = 100000 - i;
 
             int id = book->addOrder(
                 OrderSide::BUY,
                 price,
-                10
-            );
+                10);
 
             benchmark::DoNotOptimize(id);
         }
@@ -32,10 +33,10 @@ static void BM_AddBuyOrders(benchmark::State& state) {
 
         state.PauseTiming();
 
-        if (!book->validate()) {
+        if (!book->validate())
+        {
             state.SkipWithError(
-                "BUY insertion benchmark correctness check failed"
-            );
+                "BUY insertion benchmark correctness check failed");
             book.reset();
             break;
         }
@@ -46,28 +47,29 @@ static void BM_AddBuyOrders(benchmark::State& state) {
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
 
-static void BM_AddSellOrders(benchmark::State& state) {
+static void BM_AddSellOrders(benchmark::State &state)
+{
     const int orderCount = static_cast<int>(state.range(0));
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
 
         state.ResumeTiming();
 
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int64_t price = 100000 + i;
 
             int id = book->addOrder(
                 OrderSide::SELL,
                 price,
-                10
-            );
+                10);
 
             benchmark::DoNotOptimize(id);
         }
@@ -76,10 +78,10 @@ static void BM_AddSellOrders(benchmark::State& state) {
 
         state.PauseTiming();
 
-        if (!book->validate()) {
+        if (!book->validate())
+        {
             state.SkipWithError(
-                "SELL insertion benchmark correctness check failed"
-            );
+                "SELL insertion benchmark correctness check failed");
             book.reset();
             break;
         }
@@ -90,26 +92,26 @@ static void BM_AddSellOrders(benchmark::State& state) {
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
 
-
-static void BM_MatchBuyAgainstAsks(benchmark::State& state) {
+static void BM_MatchBuyAgainstAsks(benchmark::State &state)
+{
     const int orderCount = static_cast<int>(state.range(0));
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
 
         // Prepare resting SELL orders outside timed section.
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             book->addOrder(
                 OrderSide::SELL,
                 10000 + i,
-                1
-            );
+                1);
         }
 
         state.ResumeTiming();
@@ -118,8 +120,7 @@ static void BM_MatchBuyAgainstAsks(benchmark::State& state) {
         int incomingId = book->addOrder(
             OrderSide::BUY,
             10000 + orderCount - 1,
-            orderCount
-        );
+            orderCount);
 
         benchmark::DoNotOptimize(incomingId);
         benchmark::DoNotOptimize(book->getTrades().size());
@@ -130,11 +131,11 @@ static void BM_MatchBuyAgainstAsks(benchmark::State& state) {
         if (incomingId <= 0 ||
             book->getTrades().size() !=
                 static_cast<std::size_t>(orderCount) ||
-            !book->validate()) {
+            !book->validate())
+        {
 
             state.SkipWithError(
-                "BUY matching benchmark correctness check failed"
-            );
+                "BUY matching benchmark correctness check failed");
 
             book.reset();
             break;
@@ -146,25 +147,26 @@ static void BM_MatchBuyAgainstAsks(benchmark::State& state) {
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
 
-static void BM_MatchSellAgainstBids(benchmark::State& state) {
+static void BM_MatchSellAgainstBids(benchmark::State &state)
+{
     const int orderCount = static_cast<int>(state.range(0));
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
 
         // Prepare resting BUY orders outside timed section.
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             book->addOrder(
                 OrderSide::BUY,
                 10000 - i,
-                1
-            );
+                1);
         }
 
         state.ResumeTiming();
@@ -173,8 +175,7 @@ static void BM_MatchSellAgainstBids(benchmark::State& state) {
         int incomingId = book->addOrder(
             OrderSide::SELL,
             10000 - orderCount + 1,
-            orderCount
-        );
+            orderCount);
 
         benchmark::DoNotOptimize(incomingId);
         benchmark::DoNotOptimize(book->getTrades().size());
@@ -185,11 +186,11 @@ static void BM_MatchSellAgainstBids(benchmark::State& state) {
         if (incomingId <= 0 ||
             book->getTrades().size() !=
                 static_cast<std::size_t>(orderCount) ||
-            !book->validate()) {
+            !book->validate())
+        {
 
             state.SkipWithError(
-                "SELL matching benchmark correctness check failed"
-            );
+                "SELL matching benchmark correctness check failed");
 
             book.reset();
             break;
@@ -201,30 +202,31 @@ static void BM_MatchSellAgainstBids(benchmark::State& state) {
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
 
 // Benchmark: cancel N resting BUY orders.
-static void BM_CancelBuyOrders(benchmark::State& state) {
+static void BM_CancelBuyOrders(benchmark::State &state)
+{
     const int orderCount = static_cast<int>(state.range(0));
 
     std::vector<int> orderIds;
     orderIds.reserve(orderCount);
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
         orderIds.clear();
 
         // Prepare the book outside the timed section.
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int id = book->addOrder(
                 OrderSide::BUY,
                 100000 - i,
-                10
-            );
+                10);
 
             orderIds.push_back(id);
         }
@@ -232,7 +234,8 @@ static void BM_CancelBuyOrders(benchmark::State& state) {
         state.ResumeTiming();
 
         // Measure cancellation only.
-        for (int id : orderIds) {
+        for (int id : orderIds)
+        {
             benchmark::DoNotOptimize(book->cancelOrder(id));
         }
 
@@ -245,30 +248,31 @@ static void BM_CancelBuyOrders(benchmark::State& state) {
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
 
 // Benchmark: cancel N resting SELL orders.
-static void BM_CancelSellOrders(benchmark::State& state) {
+static void BM_CancelSellOrders(benchmark::State &state)
+{
     const int orderCount = static_cast<int>(state.range(0));
 
     std::vector<int> orderIds;
     orderIds.reserve(orderCount);
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
         orderIds.clear();
 
         // Prepare the book outside the timed section.
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int id = book->addOrder(
                 OrderSide::SELL,
                 100000 + i,
-                10
-            );
+                10);
 
             orderIds.push_back(id);
         }
@@ -276,7 +280,8 @@ static void BM_CancelSellOrders(benchmark::State& state) {
         state.ResumeTiming();
 
         // Measure cancellation only.
-        for (int id : orderIds) {
+        for (int id : orderIds)
+        {
             benchmark::DoNotOptimize(book->cancelOrder(id));
         }
 
@@ -289,30 +294,29 @@ static void BM_CancelSellOrders(benchmark::State& state) {
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
 
-
-
-static void BM_ReduceBuyOrderQuantities(benchmark::State& state) {
+static void BM_ReduceBuyOrderQuantities(benchmark::State &state)
+{
     const int orderCount = static_cast<int>(state.range(0));
 
     std::vector<int> orderIds;
     orderIds.reserve(orderCount);
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
         orderIds.clear();
 
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int id = book->addOrder(
                 OrderSide::BUY,
                 100000 - i,
-                10
-            );
+                10);
 
             orderIds.push_back(id);
         }
@@ -321,12 +325,12 @@ static void BM_ReduceBuyOrderQuantities(benchmark::State& state) {
 
         bool allSucceeded = true;
 
-        for (int id : orderIds) {
+        for (int id : orderIds)
+        {
             int result = book->modifyOrder(
                 id,
                 100000 - (id - 1),
-                5
-            );
+                5);
 
             benchmark::DoNotOptimize(result);
             allSucceeded = allSucceeded && (result == id);
@@ -336,10 +340,10 @@ static void BM_ReduceBuyOrderQuantities(benchmark::State& state) {
 
         state.PauseTiming();
 
-        if (!allSucceeded || !book->validate()) {
+        if (!allSucceeded || !book->validate())
+        {
             state.SkipWithError(
-                "BUY quantity reduction correctness check failed"
-            );
+                "BUY quantity reduction correctness check failed");
             book.reset();
             break;
         }
@@ -350,29 +354,29 @@ static void BM_ReduceBuyOrderQuantities(benchmark::State& state) {
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
 
-
-static void BM_ReduceSellOrderQuantities(benchmark::State& state) {
+static void BM_ReduceSellOrderQuantities(benchmark::State &state)
+{
     const int orderCount = static_cast<int>(state.range(0));
 
     std::vector<int> orderIds;
     orderIds.reserve(orderCount);
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
         orderIds.clear();
 
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int id = book->addOrder(
                 OrderSide::SELL,
                 100000 + i,
-                10
-            );
+                10);
 
             orderIds.push_back(id);
         }
@@ -381,12 +385,12 @@ static void BM_ReduceSellOrderQuantities(benchmark::State& state) {
 
         bool allSucceeded = true;
 
-        for (int id : orderIds) {
+        for (int id : orderIds)
+        {
             int result = book->modifyOrder(
                 id,
                 100000 + (id - 1),
-                5
-            );
+                5);
 
             benchmark::DoNotOptimize(result);
             allSucceeded = allSucceeded && (result == id);
@@ -396,10 +400,10 @@ static void BM_ReduceSellOrderQuantities(benchmark::State& state) {
 
         state.PauseTiming();
 
-        if (!allSucceeded || !book->validate()) {
+        if (!allSucceeded || !book->validate())
+        {
             state.SkipWithError(
-                "SELL quantity reduction correctness check failed"
-            );
+                "SELL quantity reduction correctness check failed");
             book.reset();
             break;
         }
@@ -410,29 +414,29 @@ static void BM_ReduceSellOrderQuantities(benchmark::State& state) {
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
 
-
-static void BM_ReplaceBuyOrders(benchmark::State& state) {
+static void BM_ReplaceBuyOrders(benchmark::State &state)
+{
     const int orderCount = static_cast<int>(state.range(0));
 
     std::vector<int> orderIds;
     orderIds.reserve(orderCount);
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
         orderIds.clear();
 
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int id = book->addOrder(
                 OrderSide::BUY,
                 100000 - i,
-                10
-            );
+                10);
 
             orderIds.push_back(id);
         }
@@ -441,12 +445,12 @@ static void BM_ReplaceBuyOrders(benchmark::State& state) {
 
         bool allSucceeded = true;
 
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int result = book->modifyOrder(
                 orderIds[i],
                 90000 - i,
-                10
-            );
+                10);
 
             const int expectedNewId = orderCount + i + 1;
 
@@ -459,10 +463,10 @@ static void BM_ReplaceBuyOrders(benchmark::State& state) {
 
         state.PauseTiming();
 
-        if (!allSucceeded || !book->validate()) {
+        if (!allSucceeded || !book->validate())
+        {
             state.SkipWithError(
-                "BUY price replacement correctness check failed"
-            );
+                "BUY price replacement correctness check failed");
             book.reset();
             break;
         }
@@ -473,29 +477,29 @@ static void BM_ReplaceBuyOrders(benchmark::State& state) {
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
 
-
-static void BM_ReplaceSellOrders(benchmark::State& state) {
+static void BM_ReplaceSellOrders(benchmark::State &state)
+{
     const int orderCount = static_cast<int>(state.range(0));
 
     std::vector<int> orderIds;
     orderIds.reserve(orderCount);
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
         orderIds.clear();
 
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int id = book->addOrder(
                 OrderSide::SELL,
                 100000 + i,
-                10
-            );
+                10);
 
             orderIds.push_back(id);
         }
@@ -504,12 +508,12 @@ static void BM_ReplaceSellOrders(benchmark::State& state) {
 
         bool allSucceeded = true;
 
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int result = book->modifyOrder(
                 orderIds[i],
                 110000 + i,
-                10
-            );
+                10);
 
             const int expectedNewId = orderCount + i + 1;
 
@@ -522,10 +526,10 @@ static void BM_ReplaceSellOrders(benchmark::State& state) {
 
         state.PauseTiming();
 
-        if (!allSucceeded || !book->validate()) {
+        if (!allSucceeded || !book->validate())
+        {
             state.SkipWithError(
-                "SELL price replacement correctness check failed"
-            );
+                "SELL price replacement correctness check failed");
             book.reset();
             break;
         }
@@ -536,10 +540,8 @@ static void BM_ReplaceSellOrders(benchmark::State& state) {
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
-
 
 // ============================================================
 // Controlled price-level distribution benchmarks
@@ -554,11 +556,12 @@ static constexpr int DISTRIBUTED_ORDER_COUNT = 10000;
 static int64_t distributedPrice(
     OrderSide side,
     int index,
-    int priceLevelCount
-) {
+    int priceLevelCount)
+{
     const int level = index % priceLevelCount;
 
-    if (side == OrderSide::BUY) {
+    if (side == OrderSide::BUY)
+    {
         return 100000 - level;
     }
 
@@ -570,11 +573,12 @@ static int64_t distributedPrice(
 static int64_t replacementPrice(
     OrderSide side,
     int index,
-    int priceLevelCount
-) {
+    int priceLevelCount)
+{
     const int level = index % priceLevelCount;
 
-    if (side == OrderSide::BUY) {
+    if (side == OrderSide::BUY)
+    {
         return 50000 - level;
     }
 
@@ -582,17 +586,17 @@ static int64_t replacementPrice(
 }
 
 static bool validDistributionArguments(
-    benchmark::State& state,
+    benchmark::State &state,
     int orderCount,
-    int priceLevelCount
-) {
+    int priceLevelCount)
+{
     if (orderCount != DISTRIBUTED_ORDER_COUNT ||
         priceLevelCount <= 0 ||
         priceLevelCount > orderCount ||
-        orderCount % priceLevelCount != 0) {
+        orderCount % priceLevelCount != 0)
+    {
         state.SkipWithError(
-            "Invalid distributed benchmark arguments"
-        );
+            "Invalid distributed benchmark arguments");
         return false;
     }
 
@@ -604,30 +608,32 @@ static bool validDistributionArguments(
 // ------------------------------------------------------------
 
 static void BM_DistributedAddOrders(
-    benchmark::State& state,
-    OrderSide side
-) {
+    benchmark::State &state,
+    OrderSide side)
+{
     const int orderCount = static_cast<int>(state.range(0));
     const int priceLevelCount = static_cast<int>(state.range(1));
 
     if (!validDistributionArguments(
-            state, orderCount, priceLevelCount)) {
+            state, orderCount, priceLevelCount))
+    {
         return;
     }
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
 
         state.ResumeTiming();
 
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int id = book->addOrder(
                 side,
                 distributedPrice(side, i, priceLevelCount),
-                10
-            );
+                10);
 
             benchmark::DoNotOptimize(id);
         }
@@ -636,10 +642,10 @@ static void BM_DistributedAddOrders(
 
         state.PauseTiming();
 
-        if (!book->validate()) {
+        if (!book->validate())
+        {
             state.SkipWithError(
-                "Distributed insertion correctness check failed"
-            );
+                "Distributed insertion correctness check failed");
             book.reset();
             break;
         }
@@ -650,8 +656,7 @@ static void BM_DistributedAddOrders(
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
 
 // ------------------------------------------------------------
@@ -659,14 +664,15 @@ static void BM_DistributedAddOrders(
 // ------------------------------------------------------------
 
 static void BM_DistributedMatching(
-    benchmark::State& state,
-    OrderSide incomingSide
-) {
+    benchmark::State &state,
+    OrderSide incomingSide)
+{
     const int orderCount = static_cast<int>(state.range(0));
     const int priceLevelCount = static_cast<int>(state.range(1));
 
     if (!validDistributionArguments(
-            state, orderCount, priceLevelCount)) {
+            state, orderCount, priceLevelCount))
+    {
         return;
     }
 
@@ -675,23 +681,23 @@ static void BM_DistributedMatching(
             ? OrderSide::SELL
             : OrderSide::BUY;
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
 
         // Prepare 10,000 resting orders across the requested
         // number of price levels.
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int id = book->addOrder(
                 restingSide,
                 distributedPrice(
                     restingSide,
                     i,
-                    priceLevelCount
-                ),
-                1
-            );
+                    priceLevelCount),
+                1);
 
             benchmark::DoNotOptimize(id);
         }
@@ -707,8 +713,7 @@ static void BM_DistributedMatching(
         int incomingId = book->addOrder(
             incomingSide,
             incomingPrice,
-            orderCount
-        );
+            orderCount);
 
         benchmark::DoNotOptimize(incomingId);
         benchmark::DoNotOptimize(book->getTrades().size());
@@ -719,10 +724,10 @@ static void BM_DistributedMatching(
         if (incomingId <= 0 ||
             book->getTrades().size() !=
                 static_cast<std::size_t>(orderCount) ||
-            !book->validate()) {
+            !book->validate())
+        {
             state.SkipWithError(
-                "Distributed matching correctness check failed"
-            );
+                "Distributed matching correctness check failed");
 
             book.reset();
             break;
@@ -734,8 +739,7 @@ static void BM_DistributedMatching(
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
 
 // ------------------------------------------------------------
@@ -743,32 +747,34 @@ static void BM_DistributedMatching(
 // ------------------------------------------------------------
 
 static void BM_DistributedCancellation(
-    benchmark::State& state,
-    OrderSide side
-) {
+    benchmark::State &state,
+    OrderSide side)
+{
     const int orderCount = static_cast<int>(state.range(0));
     const int priceLevelCount = static_cast<int>(state.range(1));
 
     if (!validDistributionArguments(
-            state, orderCount, priceLevelCount)) {
+            state, orderCount, priceLevelCount))
+    {
         return;
     }
 
     std::vector<int> orderIds;
     orderIds.reserve(orderCount);
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
         orderIds.clear();
 
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             const int id = book->addOrder(
                 side,
                 distributedPrice(side, i, priceLevelCount),
-                10
-            );
+                10);
 
             orderIds.push_back(id);
         }
@@ -777,7 +783,8 @@ static void BM_DistributedCancellation(
 
         bool allSucceeded = true;
 
-        for (int id : orderIds) {
+        for (int id : orderIds)
+        {
             bool cancelled = book->cancelOrder(id);
 
             benchmark::DoNotOptimize(cancelled);
@@ -789,10 +796,10 @@ static void BM_DistributedCancellation(
 
         state.PauseTiming();
 
-        if (!allSucceeded || !book->validate()) {
+        if (!allSucceeded || !book->validate())
+        {
             state.SkipWithError(
-                "Distributed cancellation correctness check failed"
-            );
+                "Distributed cancellation correctness check failed");
 
             book.reset();
             break;
@@ -804,8 +811,284 @@ static void BM_DistributedCancellation(
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
+}
+
+static void BM_CancellationByPriceLevel(
+    benchmark::State &state,
+    OrderSide side,
+    bool cancelFinalOrder)
+{
+    const int priceLevelCount =
+        static_cast<int>(state.range(0));
+
+    if (priceLevelCount <= 0)
+    {
+        state.SkipWithError(
+            "Price level count must be positive");
+        return;
+    }
+
+    std::vector<int> targetOrderIds;
+    std::vector<int> survivorOrderIds;
+
+    targetOrderIds.reserve(priceLevelCount);
+
+    if (!cancelFinalOrder)
+    {
+        survivorOrderIds.reserve(priceLevelCount);
+    }
+
+    for (auto _ : state)
+    {
+        state.PauseTiming();
+
+        auto book = std::make_unique<OrderBook>();
+
+        targetOrderIds.clear();
+        survivorOrderIds.clear();
+
+        for (int i = 0; i < priceLevelCount; ++i)
+        {
+            const int price = distributedPrice(
+                side, i, priceLevelCount);
+
+            const int targetId = book->addOrder(
+                side, price, 10);
+
+            targetOrderIds.push_back(targetId);
+
+            if (!cancelFinalOrder)
+            {
+                const int survivorId = book->addOrder(
+                    side, price, 10);
+
+                survivorOrderIds.push_back(survivorId);
+            }
+        }
+
+        state.ResumeTiming();
+
+        bool allSucceeded = true;
+
+        for (int id : targetOrderIds)
+        {
+            bool cancelled = book->cancelOrder(id);
+
+            benchmark::DoNotOptimize(cancelled);
+
+            allSucceeded = cancelled && allSucceeded;
+        }
+
+        benchmark::ClobberMemory();
+
+        state.PauseTiming();
+
+        if (!cancelFinalOrder)
+        {
+            for (int id : survivorOrderIds)
+            {
+                bool cancelled = book->cancelOrder(id);
+                allSucceeded = cancelled && allSucceeded;
+            }
+        }
+
+        if (!allSucceeded || !book->validate())
+        {
+            state.SkipWithError(
+                "Cancellation-by-price-level correctness check failed");
+
+            book.reset();
+            break;
+        }
+
+        book.reset();
+
+        state.ResumeTiming();
+    }
+
+    state.SetItemsProcessed(
+        state.iterations() * priceLevelCount);
+}
+
+static void BM_NonFinalCancellation(
+    benchmark::State &state,
+    OrderSide side)
+{
+    BM_CancellationByPriceLevel(state, side, false);
+}
+
+static void BM_FinalCancellation(
+    benchmark::State &state,
+    OrderSide side)
+{
+    BM_CancellationByPriceLevel(state, side, true);
+}
+
+static void BM_CancellationBatchControlled(
+    benchmark::State &state,
+    OrderSide side,
+    bool cancelFinalOrder)
+{
+    const int priceLevelCount =
+        static_cast<int>(state.range(0));
+
+    constexpr int totalOrders = 20000;
+
+    if (priceLevelCount < 2 ||
+        priceLevelCount > totalOrders)
+    {
+        state.SkipWithError(
+            "Price level count must be between 2 and 20000");
+        return;
+    }
+
+    // Half the price levels will contain target orders.
+    const int batchSize = priceLevelCount / 2;
+
+    std::vector<int> targetOrderIds;
+    targetOrderIds.reserve(batchSize);
+
+    for (auto _ : state)
+    {
+        state.PauseTiming();
+
+        auto book = std::make_unique<OrderBook>();
+
+        targetOrderIds.clear();
+
+        bool setupSucceeded = true;
+
+        // Create all target orders first.
+        // This ensures identical target IDs in both workloads.
+        for (int level = 0; level < batchSize; ++level)
+        {
+            const int64_t price =
+                distributedPrice(side, level, priceLevelCount);
+
+            const int targetId =
+                book->addOrder(side, price, 10);
+
+            if (targetId <= 0)
+            {
+                setupSucceeded = false;
+                break;
+            }
+
+            targetOrderIds.push_back(targetId);
+        }
+
+        // In the non-final case, add one survivor to each
+        // target price level after all target IDs are established.
+        if (!cancelFinalOrder && setupSucceeded)
+        {
+            for (int level = 0; level < batchSize; ++level)
+            {
+                const int64_t price =
+                    distributedPrice(side, level, priceLevelCount);
+
+                const int survivorId =
+                    book->addOrder(side, price, 10);
+
+                if (survivorId <= 0)
+                {
+                    setupSucceeded = false;
+                    break;
+                }
+            }
+        }
+
+        // Distribute remaining orders over the other
+        // price levels. This keeps the total population
+        // and number of occupied levels equal.
+        const int remainingOrders =
+            totalOrders -
+            batchSize * (cancelFinalOrder ? 1 : 2);
+
+        const int remainingLevels =
+            priceLevelCount - batchSize;
+
+        for (int i = 0;
+             i < remainingOrders && setupSucceeded;
+             ++i)
+        {
+
+            const int levelIndex =
+                batchSize + (i % remainingLevels);
+
+            const int64_t price =
+                distributedPrice(
+                    side, levelIndex, priceLevelCount);
+
+            const int id =
+                book->addOrder(side, price, 10);
+
+            if (id <= 0)
+            {
+                setupSucceeded = false;
+            }
+        }
+
+        if (!setupSucceeded ||
+            !book->validate() ||
+            static_cast<int>(targetOrderIds.size()) != batchSize)
+        {
+
+            state.SkipWithError(
+                "Initial controlled book setup failed");
+
+            book.reset();
+            break;
+        }
+
+        state.ResumeTiming();
+
+        // Measure a batch of cancellations.
+        bool allSucceeded = true;
+
+        for (int id : targetOrderIds)
+        {
+            bool cancelled = book->cancelOrder(id);
+
+            benchmark::DoNotOptimize(cancelled);
+
+            allSucceeded = cancelled && allSucceeded;
+        }
+
+        benchmark::ClobberMemory();
+
+        state.PauseTiming();
+
+        if (!allSucceeded || !book->validate())
+        {
+            state.SkipWithError(
+                "Controlled cancellation correctness check failed");
+
+            book.reset();
+            break;
+        }
+
+        book.reset();
+
+        state.ResumeTiming();
+    }
+
+    state.SetItemsProcessed(
+        state.iterations() * batchSize);
+}
+
+static void BM_BatchNonFinalCancellation(
+    benchmark::State &state,
+    OrderSide side)
+{
+    BM_CancellationBatchControlled(state, side, false);
+}
+
+static void BM_BatchFinalCancellation(
+    benchmark::State &state,
+    OrderSide side)
+{
+    BM_CancellationBatchControlled(state, side, true);
 }
 
 // ------------------------------------------------------------
@@ -813,14 +1096,15 @@ static void BM_DistributedCancellation(
 // ------------------------------------------------------------
 
 static void BM_DistributedQuantityReduction(
-    benchmark::State& state,
-    OrderSide side
-) {
+    benchmark::State &state,
+    OrderSide side)
+{
     const int orderCount = static_cast<int>(state.range(0));
     const int priceLevelCount = static_cast<int>(state.range(1));
 
     if (!validDistributionArguments(
-            state, orderCount, priceLevelCount)) {
+            state, orderCount, priceLevelCount))
+    {
         return;
     }
 
@@ -830,18 +1114,19 @@ static void BM_DistributedQuantityReduction(
     const int ordersPerLevel =
         orderCount / priceLevelCount;
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
         orderIds.clear();
 
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int id = book->addOrder(
                 side,
                 distributedPrice(side, i, priceLevelCount),
-                10
-            );
+                10);
 
             orderIds.push_back(id);
         }
@@ -850,16 +1135,15 @@ static void BM_DistributedQuantityReduction(
 
         bool allSucceeded = true;
 
-        for (int id : orderIds) {
+        for (int id : orderIds)
+        {
             int result = book->modifyOrder(
                 id,
                 distributedPrice(
                     side,
                     id - 1,
-                    priceLevelCount
-                ),
-                5
-            );
+                    priceLevelCount),
+                5);
 
             benchmark::DoNotOptimize(result);
 
@@ -875,7 +1159,8 @@ static void BM_DistributedQuantityReduction(
 
         for (int level = 0;
              level < priceLevelCount;
-             ++level) {
+             ++level)
+        {
 
             const int64_t price =
                 distributedPrice(side, level, priceLevelCount);
@@ -884,7 +1169,8 @@ static void BM_DistributedQuantityReduction(
                 ordersPerLevel * 5;
 
             if (book->getQuantityAtPrice(side, price) !=
-                expectedQuantity) {
+                expectedQuantity)
+            {
                 quantitiesCorrect = false;
                 break;
             }
@@ -892,10 +1178,10 @@ static void BM_DistributedQuantityReduction(
 
         if (!allSucceeded ||
             !quantitiesCorrect ||
-            !book->validate()) {
+            !book->validate())
+        {
             state.SkipWithError(
-                "Distributed quantity reduction correctness check failed"
-            );
+                "Distributed quantity reduction correctness check failed");
 
             book.reset();
             break;
@@ -907,8 +1193,7 @@ static void BM_DistributedQuantityReduction(
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
 
 // ------------------------------------------------------------
@@ -916,32 +1201,34 @@ static void BM_DistributedQuantityReduction(
 // ------------------------------------------------------------
 
 static void BM_DistributedPriceReplacement(
-    benchmark::State& state,
-    OrderSide side
-) {
+    benchmark::State &state,
+    OrderSide side)
+{
     const int orderCount = static_cast<int>(state.range(0));
     const int priceLevelCount = static_cast<int>(state.range(1));
 
     if (!validDistributionArguments(
-            state, orderCount, priceLevelCount)) {
+            state, orderCount, priceLevelCount))
+    {
         return;
     }
 
     std::vector<int> orderIds;
     orderIds.reserve(orderCount);
 
-    for (auto _ : state) {
+    for (auto _ : state)
+    {
         state.PauseTiming();
 
         auto book = std::make_unique<OrderBook>();
         orderIds.clear();
 
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             const int id = book->addOrder(
                 side,
                 distributedPrice(side, i, priceLevelCount),
-                10
-            );
+                10);
 
             orderIds.push_back(id);
         }
@@ -950,16 +1237,15 @@ static void BM_DistributedPriceReplacement(
 
         bool allSucceeded = true;
 
-        for (int i = 0; i < orderCount; ++i) {
+        for (int i = 0; i < orderCount; ++i)
+        {
             int result = book->modifyOrder(
                 orderIds[i],
                 replacementPrice(
                     side,
                     i,
-                    priceLevelCount
-                ),
-                10
-            );
+                    priceLevelCount),
+                10);
 
             const int expectedNewId =
                 orderCount + i + 1;
@@ -974,10 +1260,10 @@ static void BM_DistributedPriceReplacement(
 
         state.PauseTiming();
 
-        if (!allSucceeded || !book->validate()) {
+        if (!allSucceeded || !book->validate())
+        {
             state.SkipWithError(
-                "Distributed price replacement correctness check failed"
-            );
+                "Distributed price replacement correctness check failed");
 
             book.reset();
             break;
@@ -989,8 +1275,7 @@ static void BM_DistributedPriceReplacement(
     }
 
     state.SetItemsProcessed(
-        state.iterations() * orderCount
-    );
+        state.iterations() * orderCount);
 }
 
 // ------------------------------------------------------------
@@ -998,9 +1283,9 @@ static void BM_DistributedPriceReplacement(
 // ------------------------------------------------------------
 
 #define REGISTER_DISTRIBUTION_BENCHMARK(function, sideName, sideValue) \
-    BENCHMARK_CAPTURE(function, sideName, sideValue) \
-        ->Args({10000, 100}) \
-        ->Args({10000, 1000}) \
+    BENCHMARK_CAPTURE(function, sideName, sideValue)                   \
+        ->Args({10000, 100})                                           \
+        ->Args({10000, 1000})                                          \
         ->Args({10000, 10000})
 
 REGISTER_DISTRIBUTION_BENCHMARK(
@@ -1033,6 +1318,48 @@ REGISTER_DISTRIBUTION_BENCHMARK(
 REGISTER_DISTRIBUTION_BENCHMARK(
     BM_DistributedPriceReplacement, SELL, OrderSide::SELL);
 
+#define REGISTER_CANCELLATION_CASE(function, sideName, sideValue) \
+    BENCHMARK_CAPTURE(function, sideName, sideValue)              \
+        ->Arg(100)                                                \
+        ->Arg(1000)                                               \
+        ->Arg(10000)
+
+REGISTER_CANCELLATION_CASE(
+    BM_NonFinalCancellation, BUY, OrderSide::BUY);
+
+REGISTER_CANCELLATION_CASE(
+    BM_NonFinalCancellation, SELL, OrderSide::SELL);
+
+REGISTER_CANCELLATION_CASE(
+    BM_FinalCancellation, BUY, OrderSide::BUY);
+
+REGISTER_CANCELLATION_CASE(
+    BM_FinalCancellation, SELL, OrderSide::SELL);
+
+#undef REGISTER_CANCELLATION_CASE
+
+#define REGISTER_SINGLE_CANCELLATION(function, sideName, sideValue) \
+    BENCHMARK_CAPTURE(function, sideName, sideValue)                \
+        ->Arg(100)                                                  \
+        ->Arg(1000)                                                 \
+        ->Arg(10000)                                                \
+        ->Iterations(200)                                           \
+        ->UseRealTime()
+
+REGISTER_SINGLE_CANCELLATION(
+    BM_BatchNonFinalCancellation, BUY, OrderSide::BUY);
+
+REGISTER_SINGLE_CANCELLATION(
+    BM_BatchNonFinalCancellation, SELL, OrderSide::SELL);
+
+REGISTER_SINGLE_CANCELLATION(
+    BM_BatchFinalCancellation, BUY, OrderSide::BUY);
+
+REGISTER_SINGLE_CANCELLATION(
+    BM_BatchFinalCancellation, SELL, OrderSide::SELL);
+
+#undef REGISTER_SINGLE_CANCELLATION
+
 #undef REGISTER_DISTRIBUTION_BENCHMARK
 
 BENCHMARK(BM_AddBuyOrders)
@@ -1064,7 +1391,6 @@ BENCHMARK(BM_CancelSellOrders)
     ->Arg(100)
     ->Arg(1000)
     ->Arg(10000);
-
 
 BENCHMARK(BM_ReduceBuyOrderQuantities)
     ->Arg(100)
