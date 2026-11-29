@@ -1,4 +1,3 @@
-
 cmake_minimum_required(VERSION 3.16)
 
 project(LimitOrderBook VERSION 1.0 LANGUAGES CXX)
@@ -10,6 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Core matching engine library
 add_library(OrderBookCore
     src/OrderBook.cpp
+    src/VectorOrderBook.cpp
 )
 
 target_include_directories(OrderBookCore PUBLIC include)
@@ -39,6 +39,7 @@ find_package(GTest CONFIG REQUIRED)
 
 add_executable(OrderBookTests
     tests/OrderBookTests.cpp
+    tests/VectorOrderBookTests.cpp
     src/ReplayEngine.cpp
 )
 
@@ -67,6 +68,20 @@ if(BUILD_BENCHMARKS)
 
     if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         target_compile_options(order_book_benchmarks PRIVATE
+            -Wall -Wextra -Wpedantic -Wshadow
+        )
+    endif()
+    add_executable(vector_comparison_benchmarks
+        benchmarks/VectorComparisonBenchmarks.cpp
+    )
+
+    target_link_libraries(vector_comparison_benchmarks PRIVATE
+        OrderBookCore
+        benchmark::benchmark_main
+    )
+
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(vector_comparison_benchmarks PRIVATE
             -Wall -Wextra -Wpedantic -Wshadow
         )
     endif()

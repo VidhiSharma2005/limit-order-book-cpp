@@ -165,11 +165,11 @@ The implementation supports:
 
 ## 3. Correctness Validation
 
-The current implementation has **43 automated tests**, all passing.
+The current implementation has **47 automated tests**, all passing.
 
 | Validation                      |       Result |
 |---------------------------------|--------------|
-| Automated test suite            | 43/43 passed |
+| Automated test suite            | 47/47 passed |
 | Randomized testing              |       Passed |
 | Deterministic replay testing    |       Passed |
 | Order book invariant validation |       Passed |
@@ -177,7 +177,7 @@ The current implementation has **43 automated tests**, all passing.
 Latest test execution:
 
 ```text
-100% tests passed out of 43
+100% tests passed out of 47
 
 Total Test time (real) = 1.65 sec
 ```
@@ -345,21 +345,119 @@ These results establish a performance baseline, not universal performance claims
 7. Results from the earlier Samsung laptop are not combined with the current HP laptop results because the hardware and measurement environment differ.
 8. Benchmark results should be rerun under controlled conditions before being used as final resume metrics.
 
-## 9. Next Benchmarking Milestone
 
-Preserve this implementation as the **`std::map` baseline**.
+## 9. Benchmarking Conclusions
 
-The next experiment will compare alternative price-level data structures under identical:
+The `std::map` implementation remains the primary order book implementation.
 
-- Order distributions.
-- Workload sizes.
-- Matching and cancellation semantics.
-- Correctness tests.
-- Benchmark configurations.
+A separate sorted-vector implementation was developed and benchmarked against it. Differential correctness tests passed, and shuffled workloads exposed the vector's cost of maintaining sorted price levels through element shifting.
 
-No performance improvement should be claimed until the alternative implementation has been measured against this baseline.
+The experiment demonstrates that price-level distribution has a significant impact on performance. The map implementation is retained as the primary implementation because it scales more consistently as the number of distinct price levels increases.
 
-## 10. Reproducibility
+The vector implementation remains available on the experimental branch for further investigation.
+
+
+## 10. Alternative Price-Level Structure: std::vector vs. std::map
+
+A second implementation, `VectorOrderBook`, was developed to investigate whether a sorted vector of price levels could outperform the existing `std::map` implementation.
+
+### Data structures
+
+Both implementations use:
+- `std::list<Order>` for FIFO order queues within each price level.
+- `std::unordered_map` for order-ID lookup.
+
+They differ in their price-level containers:
+
+| Property | Map implementation | Vector implementation |
+|---|---|---|
+| Price-level container | `std::map` | Sorted `std::vector` |
+| Price-level lookup | O(log P) | O(log P) |
+| Price-level insertion | O(log P) | O(P) |
+| Price-level removal | O(log P) | O(P) |
+| Best-price access | O(1) via begin() | O(1) via front() |
+| Order removal within a level | O(1) with stored iterator | O(1) with stored iterator |
+
+P represents the number of distinct price levels.
+
+The vector implementation uses binary search to locate price levels. However, inserting or removing a price level can require shifting subsequent vector elements.
+
+### Correctness validation
+
+The vector implementation was tested against the map implementation.
+
+- Dedicated tests cover FIFO matching, partial fills, best-price priority, cancellation, and modification.
+- A randomized differential test executes 3,000 operations against both implementations.
+- Return values, order IDs, book quantities, order lookup, generated trades, and invariants are compared.
+
+The vector implementation passed its dedicated tests and the randomized differential comparison against the map implementation. The complete test suite passed 47/47 tests.
+
+### Shuffled insertion workload
+
+The insertion workload contains 10,000 orders distributed across 100, 1,000, or 10,000 price levels.
+
+Insertion order is shuffled using a deterministic random seed to avoid giving the sorted vector an advantage from already sorted price-level insertion.
+
+Median time per benchmark run:
+
+| Price levels | Side | Map (ns) | Vector (ns) | Vector / Map |
+|---:|---|---:|---:|---:|
+| 100 | BUY | 1,486,487 | 1,247,271 | 0.84x |
+| 100 | SELL | 2,487,216 | 1,184,723 | 0.48x |
+| 1,000 | BUY | 1,644,065 | 2,589,209 | 1.57x |
+| 1,000 | SELL | 1,721,702 | 2,523,817 | 1.47x |
+| 10,000 | BUY | 2,754,443 | 121,813,000 | 44.2x |
+| 10,000 | SELL | 2,600,570 | 128,358,450 | 49.3x |
+
+At low price-level counts, the vector implementation is competitive and sometimes faster. At 10,000 distinct levels, its insertion cost increases substantially because maintaining sorted order requires shifting vector elements.
+
+### Shuffled cancellation workload
+
+The cancellation workload uses the same 10,000-order population. Cancellation order is shuffled deterministically rather than following insertion order.
+
+Median time per benchmark run:
+
+| Price levels | Side | Map (ns) | Vector (ns) | Vector / Map |
+|---:|---|---:|---:|---:|
+| 100 | BUY | 1,126,529 | 1,129,663 | 1.00x |
+| 100 | SELL | 1,145,654 | 1,073,376 | 0.94x |
+| 1,000 | BUY | 1,660,136 | 2,516,342 | 1.52x |
+| 1,000 | SELL | 1,514,539 | 2,562,273 | 1.69x |
+| 10,000 | BUY | 2,834,573 | 127,825,300 | 45.1x |
+| 10,000 | SELL | 2,500,298 | 128,965,300 | 51.6x |
+
+The vector implementation is competitive at 100 levels but becomes substantially slower as the number of distinct price levels increases.
+
+### Interpretation
+
+The experiment demonstrates a workload-dependent trade-off:
+
+- A sorted vector provides compact storage and efficient best-price access.
+- Binary search provides logarithmic price-level lookup.
+- Insertion and removal of price levels require shifting elements.
+- These shifts become expensive when the book contains many distinct price levels.
+- The map implementation provides more consistent performance as price-level count increases.
+
+The results support retaining `std::map` as the primary implementation for workloads with potentially large numbers of distinct price levels.
+
+The vector implementation is retained as an experimental alternative.
+
+### Measurement limitations
+
+1. Results are from the HP Pavilion x360 test environment and should not be combined with the earlier Samsung laptop measurements.
+2. Each benchmark uses 10 repetitions.
+3. Some low-depth benchmark configurations show relatively high variation across repetitions.
+4. The shuffled cancellation workload shuffles cancellation order, but the initial book is still constructed in ordered insertion order.
+5. The results are specific to the tested workloads, implementation, compiler, and hardware.
+6. These measurements do not establish that one container is universally faster than the other.
+
+### Conclusion
+
+The comparison highlights the importance of choosing data structures based on workload characteristics rather than lookup complexity alone.
+
+Although both implementations use binary search or tree-based lookup for price levels, the vector's element-shifting cost makes it significantly less suitable for books with many distinct price levels.
+
+## 11. Reproducibility
 
 Build:
 
