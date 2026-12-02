@@ -457,11 +457,131 @@ The comparison highlights the importance of choosing data structures based on wo
 
 Although both implementations use binary search or tree-based lookup for price levels, the vector's element-shifting cost makes it significantly less suitable for books with many distinct price levels.
 
+## Heap-based price-level experiment
+
+### Design
+
+A third implementation, `HeapOrderBook`, was added to compare priority-queue-based price discovery against the existing map and sorted-vector implementations.
+
+Its data structures are:
+
+- `std::unordered_map<int64_t, PriceLevel>` for active price-level storage.
+- A max-heap for BUY levels, exposing the highest bid.
+- A min-heap for SELL levels, exposing the lowest ask.
+- `std::list<Order>` within each price level to preserve FIFO priority.
+- `std::unordered_map<int, OrderLocation>` for direct order-ID lookup.
+
+The implementation uses lazy deletion. Cancelling the final order at a price removes the level from the hash map but leaves its heap entry behind. Stale entries are discarded when matching next examines the heap's best level. Generation numbers prevent an old heap entry from being mistaken for a newly recreated level at the same price.
+
+### Shuffled insertion
+
+Median wall-clock time for 10,000 orders, in nanoseconds:
+
+| Price levels | Side | Map | Vector | Heap |
+|---:|---|---:|---:|---:|
+| 100 | BUY | 1,109,546 | 1,149,637 | 774,881 |
+| 100 | SELL | 1,128,987 | 1,153,934 | 797,602 |
+| 1,000 | BUY | 1,485,224 | 2,669,965 | 918,145 |
+| 1,000 | SELL | 1,491,425 | 2,691,439 | 936,400 |
+| 10,000 | BUY | 2,499,095 | 128,484,608 | 1,526,084 |
+| 10,000 | SELL | 2,497,387 | 129,026,808 | 4,181,140 |
+
+The heap performs well in most insertion workloads, particularly at high price-level counts. However, the 10,000-level SELL result is slower than the map result and has high variation (26.18% coefficient of variation). It should not be presented as a universal heap advantage.
+
+### Shuffled cancellation
+
+Median wall-clock time for 10,000 orders, in nanoseconds:
+
+| Price levels | Side | Map | Vector | Heap |
+|---:|---|---:|---:|---:|
+| 100 | BUY | 1,334,806 | 1,387,138 | 884,239 |
+| 100 | SELL | 1,410,968 | 1,393,341 | 918,361 |
+| 1,000 | BUY | 1,837,216 | 3,140,200 | 1,005,522 |
+| 1,000 | SELL | 1,969,516 | 3,225,666 | 1,994,766 |
+| 10,000 | BUY | 3,165,865 | 142,679,162 | 1,598,015 |
+| 10,000 | SELL | 3,253,316 | 142,903,642 | 3,143,138 |
+
+The heap is competitive in most cancellation cases. At 10,000 BUY levels, it is approximately twice as fast as the map in this workload.
+
+This benchmark measures cancellation itself. It does not include the later lazy cleanup of stale heap entries, which occurs when matching examines the heap.
+
+### Distributed matching
+
+Median wall-clock time, in nanoseconds:
+
+| Price levels | Side | Map | Vector | Heap |
+|---:|---|---:|---:|---:|
+| 100 | BUY | 720,527 | 735,312 | 871,356 |
+| 1,000 | BUY | 695,319 | 4,391,936 | 849,223 |
+| 10,000 | BUY | 956,719 | 289,977,375 | 1,538,089 |
+| 100 | SELL | 714,136 | 740,408 | 1,741,481 |
+| 1,000 | SELL | 698,981 | 4,519,731 | 1,618,671 |
+| 10,000 | SELL | 961,138 | 277,360,825 | 2,894,102 |
+
+The map implementation is fastest in all six tested matching configurations.
+
+The heap's matching overhead is consistent with the additional work required to inspect and pop priority-queue entries and validate them against the active-level hash map. The vector implementation degrades sharply at higher level counts when removing price levels requires shifting elements.
+
+### Controlled cancellation: final versus non-final orders
+
+This workload distinguishes cancellation of an order that leaves other orders at its price level from cancellation of the final order at that level.
+
+Median wall-clock time for 10,000 price levels, in nanoseconds:
+
+| Side | Cancellation type | Map | Vector | Heap |
+|---|---|---:|---:|---:|
+| BUY | Non-final | 1,112,469 | 526,267 | 283,525 |
+| BUY | Final | 506,010 | 227,728,799 | 385,459 |
+| SELL | Non-final | 1,302,147 | 378,257 | 295,935 |
+| SELL | Final | 495,636 | 243,959,156 | 398,134 |
+
+The vector implementation is particularly expensive when final-order cancellation removes a price level, because subsequent elements must be shifted. The heap avoids that vector-shifting cost, although it retains stale entries for later cleanup.
+
+### Lazy cleanup cost
+
+A dedicated benchmark measures the end-to-end `addOrder()` operation that triggers cleanup of stale heap entries. Setup and destruction are excluded from the timed region. The incoming order does not cross the remaining active price level.
+
+Median wall-clock time:
+
+| Stale entries | Stale asks, triggered by BUY | Stale bids, triggered by SELL |
+|---:|---:|---:|
+| 0 | 617 ns | 563 ns |
+| 100 | 3,200 ns | 2,810 ns |
+| 1,000 | 31,150 ns | 29,010 ns |
+| 10,000 | 373,900 ns | 338,407 ns |
+
+Cleanup cost increases substantially with the number of stale entries. Both heap directions show similar scaling.
+
+This benchmark measures the caller operation (`addOrder()`), not an isolated invocation of the internal cleanup function. The 1,000-entry stale-ask case had high variability (63.17% coefficient of variation), so small differences between bid and ask timings should not be overinterpreted.
+
+### Overall interpretation
+
+The three implementations exhibit different workload trade-offs:
+
+- **Map:** Most consistent matching performance and strong behavior as price-level count grows.
+- **Sorted vector:** Competitive for some shallow books, but expensive when insertion or final-level removal shifts many elements.
+- **Heap:** Strong insertion and cancellation results in several workloads, but matching and lazy cleanup introduce additional costs.
+
+The heap experiment demonstrates that fast best-price access alone does not guarantee faster matching. The cost of maintaining the heap, removing exhausted levels, and cleaning stale entries must also be considered.
+
+The original map implementation remains the primary implementation. The vector and heap implementations are retained as experimental alternatives.
+
+### Additional measurement limitations
+
+1. All three-way comparisons were run on the HP Pavilion x360 with an Intel i5-1235U (10 cores / 12 logical processors), 15.72 GB RAM, and Windows 11.
+2. Each comparison used 10 benchmark repetitions. Results are medians of wall-clock time.
+3. The benchmark results are specific to the tested workloads, compiler, build configuration, and hardware.
+4. Some configurations exhibit high run-to-run variation. Results with high coefficients of variation should be treated cautiously.
+5. The cancellation benchmark does not include subsequent lazy cleanup. The dedicated cleanup benchmark measures that separate cost.
+6. These measurements do not establish a universally fastest data structure.
+
+
 ## 11. Reproducibility
 
-Build:
+Build all configured targets:
 
 ```powershell
+cmake -S . -B build -DBUILD_BENCHMARKS=ON
 cmake --build build
 ```
 
@@ -471,21 +591,29 @@ Run correctness tests:
 ctest --test-dir build --output-on-failure
 ```
 
-Run distributed benchmarks:
+Run distributed workloads:
 
 ```powershell
-.\build\order_book_benchmarks.exe `
+.\build\order_book_comparison_benchmarks.exe `
   --benchmark_filter="BM_Distributed.*" `
-  --benchmark_min_time=1s `
   --benchmark_repetitions=10 `
   --benchmark_report_aggregates_only=true
 ```
 
-Run controlled cancellation benchmarks:
+Run shuffled insertion and cancellation:
 
 ```powershell
-.\build\order_book_benchmarks.exe `
-  --benchmark_filter="BM_Batch(NonFinal|Final)Cancellation.*" `
+.\build\order_book_comparison_benchmarks.exe `
+  --benchmark_filter="BM_Shuffled(AddOrders|Cancellation).*" `
+  --benchmark_repetitions=10 `
+  --benchmark_report_aggregates_only=true
+```
+
+Run controlled cancellation and stale heap cleanup:
+
+```powershell
+.\build\order_book_comparison_benchmarks.exe `
+  --benchmark_filter="BM_ControlledCancellation.*|BM_HeapStaleLevelCleanup.*" `
   --benchmark_repetitions=10 `
   --benchmark_report_aggregates_only=true
 ```

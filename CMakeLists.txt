@@ -10,6 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(OrderBookCore
     src/OrderBook.cpp
     src/VectorOrderBook.cpp
+    src/HeapOrderBook.cpp
 )
 
 target_include_directories(OrderBookCore PUBLIC include)
@@ -40,6 +41,7 @@ find_package(GTest CONFIG REQUIRED)
 add_executable(OrderBookTests
     tests/OrderBookTests.cpp
     tests/VectorOrderBookTests.cpp
+    tests/HeapOrderBookTests.cpp
     src/ReplayEngine.cpp
 )
 
@@ -71,17 +73,17 @@ if(BUILD_BENCHMARKS)
             -Wall -Wextra -Wpedantic -Wshadow
         )
     endif()
-    add_executable(vector_comparison_benchmarks
-        benchmarks/VectorComparisonBenchmarks.cpp
+    add_executable(order_book_comparison_benchmarks
+        benchmarks/OrderBookComparisonBenchmarks.cpp
     )
 
-    target_link_libraries(vector_comparison_benchmarks PRIVATE
+    target_link_libraries(order_book_comparison_benchmarks PRIVATE
         OrderBookCore
         benchmark::benchmark_main
     )
 
     if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        target_compile_options(vector_comparison_benchmarks PRIVATE
+        target_compile_options(order_book_comparison_benchmarks PRIVATE
             -Wall -Wextra -Wpedantic -Wshadow
         )
     endif()

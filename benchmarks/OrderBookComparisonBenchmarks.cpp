@@ -1,5 +1,6 @@
 #include "OrderBook.h"
 #include "VectorOrderBook.h"
+#include "HeapOrderBook.h"
 #include <benchmark/benchmark.h>
 #include <cstdint>
 #include <memory>
@@ -617,6 +618,100 @@ static void BM_ControlledCancellation(benchmark::State &state)
     state.SetItemsProcessed(state.iterations() * batchSize);
 }
 
+static void BM_HeapStaleLevelCleanup(benchmark::State &state)
+{
+    const int staleLevels = static_cast<int>(state.range(0));
+    const bool staleBids = state.range(1) == 1;
+
+    const OrderSide staleSide =
+        staleBids ? OrderSide::BUY : OrderSide::SELL;
+
+    const OrderSide incomingSide =
+        staleBids ? OrderSide::SELL : OrderSide::BUY;
+
+    // Keep stale levels ahead of the active level in heap priority.
+    const int64_t staleBasePrice = staleBids ? 30000 : 10000;
+    const int64_t activePrice = staleBids ? 10000 : 30000;
+    const int64_t incomingPrice = staleBids ? 10001 : 29999;
+
+    for (auto _ : state)
+    {
+        state.PauseTiming();
+
+        auto book = std::make_unique<HeapOrderBook>();
+
+        std::vector<int> staleOrderIds;
+        staleOrderIds.reserve(staleLevels);
+
+        bool setupSucceeded = true;
+
+        // Create stale price levels.
+        for (int level = 0; level < staleLevels; ++level)
+        {
+            const int64_t price = staleBids
+                                      ? staleBasePrice - level
+                                      : staleBasePrice + level;
+
+            int id = book->addOrder(staleSide, price, 1);
+
+            if (id <= 0)
+            {
+                setupSucceeded = false;
+                break;
+            }
+
+            staleOrderIds.push_back(id);
+        }
+
+        // Add one valid level behind all stale entries.
+        int activeOrderId = book->addOrder(
+            staleSide,
+            activePrice,
+            1);
+
+        if (activeOrderId <= 0)
+            setupSucceeded = false;
+
+        // Remove stale levels from the hash map.
+        // Their heap entries remain until lazy cleanup.
+        for (int id : staleOrderIds)
+        {
+            if (!book->cancelOrder(id))
+            {
+                setupSucceeded = false;
+                break;
+            }
+        }
+
+        if (!setupSucceeded)
+        {
+            state.ResumeTiming();
+            state.SkipWithError("Stale cleanup benchmark setup failed");
+            book.reset();
+            break;
+        }
+
+        state.ResumeTiming();
+
+        // Trigger cleanup without executing a trade.
+        int incomingOrderId = book->addOrder(
+            incomingSide,
+            incomingPrice,
+            1);
+
+        benchmark::DoNotOptimize(incomingOrderId);
+
+        state.PauseTiming();
+
+        // Exclude destruction from the measured operation.
+        book.reset();
+
+        state.ResumeTiming();
+    }
+
+    state.SetItemsProcessed(state.iterations());
+}
+
 // Register identical workloads for both implementations.
 #define REGISTER_BOOK_BENCHMARKS(BookType)                        \
     BENCHMARK_TEMPLATE(BM_DistributedAddOrders, BookType)         \
@@ -686,5 +781,17 @@ static void BM_ControlledCancellation(benchmark::State &state)
 
 REGISTER_BOOK_BENCHMARKS(OrderBook);
 REGISTER_BOOK_BENCHMARKS(VectorOrderBook);
+REGISTER_BOOK_BENCHMARKS(HeapOrderBook);
+BENCHMARK(BM_HeapStaleLevelCleanup)
+    ->Args({0, 0})
+    ->Args({100, 0})
+    ->Args({1000, 0})
+    ->Args({10000, 0})
+    ->Args({0, 1})
+    ->Args({100, 1})
+    ->Args({1000, 1})
+    ->Args({10000, 1})
+    ->Iterations(20)
+    ->UseRealTime();
 
 #undef REGISTER_BOOK_BENCHMARKS
