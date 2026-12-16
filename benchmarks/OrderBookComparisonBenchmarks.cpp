@@ -70,6 +70,42 @@ static std::vector<int> makeShuffledOrderIndices(int orderCount)
     return indices;
 }
 
+static std::vector<int> makeSkewedPriceLevels(
+    int orderCount,
+    int priceLevelCount)
+{
+    const int hotLevelCount = std::max(1, priceLevelCount / 10);
+    const int targetHotOrders = orderCount * 80 / 100;
+
+    std::vector<int> levels;
+    levels.reserve(orderCount);
+
+    // Ensure every price level receives at least one order.
+    for (int level = 0; level < priceLevelCount; ++level)
+        levels.push_back(level);
+
+    const int additionalHotOrders =
+        targetHotOrders - hotLevelCount;
+
+    const int additionalColdOrders =
+        orderCount - priceLevelCount - additionalHotOrders;
+
+    // Concentrate 80% of all orders in the hot price levels.
+    for (int i = 0; i < additionalHotOrders; ++i)
+        levels.push_back(i % hotLevelCount);
+
+    // Distribute the remaining orders across cold price levels.
+    for (int i = 0; i < additionalColdOrders; ++i)
+        levels.push_back(
+            hotLevelCount + (i % (priceLevelCount - hotLevelCount)));
+
+    // Randomize insertion order without changing the distribution.
+    std::mt19937 rng(42);
+    std::shuffle(levels.begin(), levels.end(), rng);
+
+    return levels;
+}
+
 // 1. Distributed insertion
 template <typename Book>
 static void BM_DistributedAddOrders(benchmark::State &state)
@@ -152,6 +188,116 @@ static void BM_ShuffledAddOrders(benchmark::State &state)
         if (!book->validate())
         {
             state.SkipWithError("Shuffled insertion correctness check failed");
+            book.reset();
+            break;
+        }
+
+        book.reset();
+        state.ResumeTiming();
+    }
+
+    state.SetItemsProcessed(state.iterations() * orderCount);
+}
+
+// 1C. Skewed price-level insertion
+template <typename Book>
+static void BM_SkewedAddOrders(benchmark::State &state)
+{
+    const int orderCount = static_cast<int>(state.range(0));
+    const int levels = static_cast<int>(state.range(1));
+    const OrderSide side = getSide(static_cast<int>(state.range(2)));
+
+    if (!validArguments(state, orderCount, levels))
+        return;
+
+    const std::vector<int> priceLevels =
+        makeSkewedPriceLevels(orderCount, levels);
+
+    for (auto _ : state)
+    {
+        state.PauseTiming();
+        auto book = std::make_unique<Book>();
+        state.ResumeTiming();
+
+        for (int level : priceLevels)
+        {
+            int id = book->addOrder(
+                side,
+                distributedPrice(side, level, levels),
+                10);
+
+            benchmark::DoNotOptimize(id);
+        }
+
+        benchmark::ClobberMemory();
+
+        state.PauseTiming();
+
+        if (!book->validate())
+        {
+            state.SkipWithError("Skewed insertion correctness check failed");
+            book.reset();
+            break;
+        }
+
+        book.reset();
+        state.ResumeTiming();
+    }
+
+    state.SetItemsProcessed(state.iterations() * orderCount);
+}
+
+// 1D. Skewed price-level cancellation
+template <typename Book>
+static void BM_SkewedCancellation(benchmark::State &state)
+{
+    const int orderCount = static_cast<int>(state.range(0));
+    const int levels = static_cast<int>(state.range(1));
+    const OrderSide side = getSide(static_cast<int>(state.range(2)));
+
+    if (!validArguments(state, orderCount, levels))
+        return;
+
+    const std::vector<int> priceLevels =
+        makeSkewedPriceLevels(orderCount, levels);
+
+    for (auto _ : state)
+    {
+        state.PauseTiming();
+
+        auto book = std::make_unique<Book>();
+        std::vector<int> orderIds;
+        orderIds.reserve(orderCount);
+
+        for (int level : priceLevels)
+        {
+            const int id = book->addOrder(
+                side,
+                distributedPrice(side, level, levels),
+                10);
+
+            orderIds.push_back(id);
+        }
+
+        std::mt19937 rng(42);
+        std::shuffle(orderIds.begin(), orderIds.end(), rng);
+
+        state.ResumeTiming();
+
+        for (int id : orderIds)
+        {
+            const bool cancelled = book->cancelOrder(id);
+            bool result = cancelled;
+            benchmark::DoNotOptimize(result);
+        }
+
+        benchmark::ClobberMemory();
+
+        state.PauseTiming();
+
+        if (!book->validate())
+        {
+            state.SkipWithError("Skewed cancellation correctness check failed");
             book.reset();
             break;
         }
@@ -728,6 +874,16 @@ static void BM_HeapStaleLevelCleanup(benchmark::State &state)
         ->Args({10000, 100, 1})                                   \
         ->Args({10000, 1000, 1})                                  \
         ->Args({10000, 10000, 1});                                \
+    BENCHMARK_TEMPLATE(BM_SkewedAddOrders, BookType)              \
+        ->Args({10000, 100, 0})                                   \
+        ->Args({10000, 1000, 0})                                  \
+        ->Args({10000, 100, 1})                                   \
+        ->Args({10000, 1000, 1});                                 \
+    BENCHMARK_TEMPLATE(BM_SkewedCancellation, BookType)           \
+        ->Args({10000, 100, 0})                                   \
+        ->Args({10000, 1000, 0})                                  \
+        ->Args({10000, 100, 1})                                   \
+        ->Args({10000, 1000, 1});                                 \
     BENCHMARK_TEMPLATE(BM_DistributedMatching, BookType)          \
         ->Args({10000, 100, 0})                                   \
         ->Args({10000, 1000, 0})                                  \
